@@ -1,0 +1,590 @@
+--// SERVICES
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
+
+local plr = Players.LocalPlayer
+
+--// KEY SYSTEM CONFIG
+local REQUIRED_KEY = "AKAZA2010"
+
+--// TARGET PFP PROFILE (ARS_AK4ZA / @SOHAM201005)
+local TARGET_USERNAME = "SOHAM201005"
+local TARGET_DISPLAY = "ARS_AK4ZA"
+local TARGET_USER_ID = nil
+
+pcall(function()
+	TARGET_USER_ID = Players:GetUserIdFromNameAsync(TARGET_USERNAME)
+end)
+
+--// EXECUTOR-SAFE INTERFACE LAYER
+local pgui = nil
+if gethui then
+	pgui = gethui()
+elseif syn and syn.protect_gui then
+	local protectedScreen = Instance.new("ScreenGui")
+	syn.protect_gui(protectedScreen)
+	protectedScreen.Parent = game:GetService("CoreGui")
+	pgui = protectedScreen
+else
+	pgui = plr:FindFirstChildOfClass("PlayerGui")
+end
+
+--// EXACT REMOTES FROM THE SOURCE SCRIPT
+local RE = ReplicatedStorage:WaitForChild("RE", 5)
+local NameRemote = RE and RE:WaitForChild("1RPNam1eTex1t", 5) or nil
+local ColorRemote = RE and RE:WaitForChild("1RPNam1eColo1r", 5) or nil
+
+--// DARK RGB BASE PALETTE
+local DarkBg = Color3.fromRGB(16, 16, 22)
+local DarkerBg = Color3.fromRGB(11, 11, 16)
+local TextLight = Color3.fromRGB(245, 245, 255)
+local OffText = Color3.fromRGB(185, 185, 205)
+
+local blur = Instance.new("BlurEffect", Lighting)
+blur.Size = 0
+
+--// DESTROY PRIOR RENDERS
+if pgui and pgui:FindFirstChild("AkazaSpammer") then
+	pgui["AkazaSpammer"]:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AkazaSpammer"
+gui.Parent = pgui
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+
+--==================================================
+-- FULL RAINBOW RGB ENGINE
+--==================================================
+local rgbStrokes = {}
+local rgbTextLabels = {}
+local rgbButtons = {}
+local targetBoxStrokes = {}
+
+local function applyRainbowGradient(strokeInstance)
+	if not strokeInstance then return end
+	local gradient = Instance.new("UIGradient", strokeInstance)
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+		ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 165, 0)),
+		ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 255, 0)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 0)),
+		ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 255, 255)),
+		ColorSequenceKeypoint.new(0.83, Color3.fromRGB(0, 100, 255)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 255))
+	})
+	table.insert(rgbStrokes, strokeInstance)
+	task.spawn(function()
+		local rotation = 0
+		while strokeInstance and strokeInstance.Parent do
+			rotation = (rotation + 3) % 360
+			gradient.Rotation = rotation
+			task.wait(0.02)
+		end
+	end)
+end
+
+--==================================================
+-- AKAZA PFP + NEON AURA / PULSE / SPARKLE EFFECTS
+--==================================================
+local function getAkazaPfp(size)
+	local uid = TARGET_USER_ID or plr.UserId
+	local thumbUrl = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uid) .. "&w=150&h=150"
+	pcall(function()
+		local content, isReady = Players:GetUserThumbnailAsync(
+			uid,
+			Enum.ThumbnailType.HeadShot,
+			size or Enum.ThumbnailSize.Size150x150
+		)
+		if content and content ~= "" then
+			thumbUrl = content
+		end
+	end)
+	return thumbUrl
+end
+
+local function applyPfpEffects(pfpHolder, pfpImage, isCircle)
+	local cornerRadius = isCircle and UDim.new(1, 0) or UDim.new(0, 12)
+
+	-- 1. Outer Pulsing RGB Aura Ring
+	local aura = Instance.new("Frame", pfpHolder)
+	aura.Name = "PfpAura"
+	aura.AnchorPoint = Vector2.new(0.5, 0.5)
+	aura.Position = UDim2.new(0.5, 0, 0.5, 0)
+	aura.Size = UDim2.new(1, 6, 1, 6)
+	aura.BackgroundTransparency = 1
+	aura.ZIndex = pfpImage.ZIndex - 1
+	Instance.new("UICorner", aura).CornerRadius = cornerRadius
+
+	local auraStroke = Instance.new("UIStroke", aura)
+	auraStroke.Thickness = 2.5
+	auraStroke.Transparency = 0.25
+	applyRainbowGradient(auraStroke)
+
+	-- 2. Main PFP Border Stroke
+	local mainImgStroke = Instance.new("UIStroke", pfpImage)
+	mainImgStroke.Thickness = 2
+	applyRainbowGradient(mainImgStroke)
+
+	-- 3. Glossy Diagonal Shine Sweep Overlay
+	local shineFrame = Instance.new("Frame", pfpImage)
+	shineFrame.Name = "ShineOverlay"
+	shineFrame.Size = UDim2.new(1, 0, 1, 0)
+	shineFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	shineFrame.BackgroundTransparency = 0.72
+	shineFrame.BorderSizePixel = 0
+	shineFrame.ZIndex = pfpImage.ZIndex + 1
+	Instance.new("UICorner", shineFrame).CornerRadius = cornerRadius
+
+	local shineGrad = Instance.new("UIGradient", shineFrame)
+	shineGrad.Rotation = 35
+	shineGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(1.0, Color3.fromRGB(255, 255, 255))
+	})
+	shineGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0.0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.50, 0.35),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(1.0, 1)
+	})
+
+	-- Continuous Aura Pulse + Shine Sweep Animation
+	task.spawn(function()
+		while pfpImage and pfpImage.Parent do
+			TweenService:Create(aura, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+				Size = UDim2.new(1, 14, 1, 14)
+			}):Play()
+			TweenService:Create(auraStroke, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+				Transparency = 0.85
+			}):Play()
+
+			shineGrad.Offset = Vector2.new(-1, 0)
+			TweenService:Create(shineGrad, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+				Offset = Vector2.new(1, 0)
+			}):Play()
+
+			task.wait(0.85)
+			if not (pfpImage and pfpImage.Parent) then break end
+			aura.Size = UDim2.new(1, 2, 1, 2)
+			auraStroke.Transparency = 0.15
+			task.wait(0.25)
+		end
+	end)
+
+	-- 4. Floating RGB Sparkle Particles around PFP
+	task.spawn(function()
+		local hue = 0
+		while pfpHolder and pfpHolder.Parent do
+			local dot = Instance.new("Frame", pfpHolder)
+			dot.Size = UDim2.new(0, 4, 0, 4)
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			local angle = math.rad(math.random(0, 360))
+			local startR = 0.48
+			dot.Position = UDim2.new(0.5 + math.cos(angle) * startR, 0, 0.5 + math.sin(angle) * startR, 0)
+			dot.BackgroundColor3 = Color3.fromHSV(hue, 0.9, 1)
+			dot.BorderSizePixel = 0
+			dot.ZIndex = pfpImage.ZIndex + 2
+			Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+			local endR = 0.72
+			local t = TweenService:Create(dot, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.new(0.5 + math.cos(angle) * endR, 0, 0.5 + math.sin(angle) * endR, 0),
+				Size = UDim2.new(0, 1, 0, 1),
+				BackgroundTransparency = 1
+			})
+			t:Play()
+			task.delay(0.72, function()
+				if dot then dot:Destroy() end
+			end)
+
+			hue = (hue + 0.12) % 1
+			task.wait(0.18)
+		end
+	end)
+end
+
+--==================================================
+-- DELTA / EXECUTOR NOTIFICATION + PFP POPUP BANNER
+--==================================================
+local function showPfpLoadedBanner(msgText)
+	local text = msgText or "akazaspammer lodded"
+	local pfpUrl = getAkazaPfp(Enum.ThumbnailSize.Size150x150)
+
+	pcall(function()
+		if delta_notify then
+			delta_notify("Akaza Spammer", text, 4)
+		elseif Delta and Delta.Notify then
+			Delta.Notify("Akaza Spammer", text, 4)
+		end
+	end)
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = "Akaza Spammer",
+			Text = text,
+			Icon = pfpUrl,
+			Duration = 4
+		})
+	end)
+	print(text)
+
+	local oldBanner = gui:FindFirstChild("AkazaPfpBanner")
+	if oldBanner then oldBanner:Destroy() end
+
+	local banner = Instance.new("Frame", gui)
+	banner.Name = "AkazaPfpBanner"
+	banner.Size = UDim2.new(0, 305, 0, 72)
+	banner.Position = UDim2.new(0.5, -152, 0, -90)
+	banner.BackgroundColor3 = DarkBg
+	banner.BackgroundTransparency = 0.05
+	banner.ZIndex = 50
+	Instance.new("UICorner", banner).CornerRadius = UDim.new(0, 15)
+
+	local bannerStrk = Instance.new("UIStroke", banner)
+	bannerStrk.Thickness = 2
+	applyRainbowGradient(bannerStrk)
+
+	local pfpHolder = Instance.new("Frame", banner)
+	pfpHolder.Size = UDim2.new(0, 50, 0, 50)
+	pfpHolder.Position = UDim2.new(0, 11, 0.5, -25)
+	pfpHolder.BackgroundTransparency = 1
+	pfpHolder.ZIndex = 51
+
+	local pfpImg = Instance.new("ImageLabel", pfpHolder)
+	pfpImg.Size = UDim2.new(1, 0, 1, 0)
+	pfpImg.BackgroundColor3 = DarkerBg
+	pfpImg.BorderSizePixel = 0
+	pfpImg.Image = pfpUrl
+	pfpImg.ZIndex = 52
+	Instance.new("UICorner", pfpImg).CornerRadius = UDim.new(1, 0)
+
+	applyPfpEffects(pfpHolder, pfpImg, true)
+
+	local titleLbl = Instance.new("TextLabel", banner)
+	titleLbl.Size = UDim2.new(1, -78, 0, 22)
+	titleLbl.Position = UDim2.new(0, 72, 0, 12)
+	titleLbl.Text = text
+	titleLbl.Font = Enum.Font.GothamBlack
+	titleLbl.TextColor3 = TextLight
+	titleLbl.TextSize = 14
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.ZIndex = 52
+	table.insert(rgbTextLabels, titleLbl)
+
+	local subLbl = Instance.new("TextLabel", banner)
+	subLbl.Size = UDim2.new(1, -78, 0, 18)
+	subLbl.Position = UDim2.new(0, 72, 0, 37)
+	subLbl.Text = TARGET_DISPLAY .. " (@" .. TARGET_USERNAME .. ")"
+	subLbl.Font = Enum.Font.GothamBold
+	subLbl.TextColor3 = OffText
+	subLbl.TextSize = 11
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.BackgroundTransparency = 1
+	subLbl.ZIndex = 52
+
+	TweenService:Create(banner, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0.5, -152, 0, 22)
+	}):Play()
+
+	task.delay(4.5, function()
+		if banner and banner.Parent then
+			local outTween = TweenService:Create(banner, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, -152, 0, -90)
+			})
+			outTween:Play()
+			outTween.Completed:Wait()
+			if banner then banner:Destroy() end
+		end
+	end)
+end
+
+-- Execute hote hi ARS_AK4ZA (@SOHAM201005) PFP + Effects banner show karega
+task.spawn(function()
+	showPfpLoadedBanner("akazaspammer lodded")
+end)
+
+--==================================================
+-- KEY SYSTEM UI (SHOWN FIRST ON EXECUTE)
+--==================================================
+local keyUI = Instance.new("Frame", gui)
+keyUI.Name = "KeySystemFrame"
+keyUI.Size = UDim2.new(0, 320, 0, 250)
+keyUI.Position = UDim2.new(0.5, -160, 0.5, -125)
+keyUI.BackgroundColor3 = DarkBg
+keyUI.BackgroundTransparency = 0.06
+keyUI.ZIndex = 20
+Instance.new("UICorner", keyUI).CornerRadius = UDim.new(0, 16)
+
+local keyStrk = Instance.new("UIStroke", keyUI)
+keyStrk.Thickness = 2.5
+applyRainbowGradient(keyStrk)
+
+local keyTitle = Instance.new("TextLabel", keyUI)
+keyTitle.Size = UDim2.new(1, -30, 0, 30)
+keyTitle.Position = UDim2.new(0, 15, 0, 16)
+keyTitle.Text = "AKAZA KEY SYSTEM"
+keyTitle.Font = Enum.Font.GothamBlack
+keyTitle.TextColor3 = TextLight
+keyTitle.TextSize = 16
+keyTitle.BackgroundTransparency = 1
+keyTitle.ZIndex = 21
+table.insert(rgbTextLabels, keyTitle)
+
+local keySub = Instance.new("TextLabel", keyUI)
+keySub.Size = UDim2.new(1, -30, 0, 22)
+keySub.Position = UDim2.new(0, 15, 0, 46)
+keySub.Text = "Enter Key to unlock Akaza Spammer"
+keySub.Font = Enum.Font.GothamMedium
+keySub.TextColor3 = OffText
+keySub.TextSize = 11
+keySub.BackgroundTransparency = 1
+keySub.ZIndex = 21
+
+local keyBoxHolder = Instance.new("Frame", keyUI)
+keyBoxHolder.Size = UDim2.new(1, -40, 0, 42)
+keyBoxHolder.Position = UDim2.new(0, 20, 0, 82)
+keyBoxHolder.BackgroundColor3 = DarkerBg
+keyBoxHolder.ZIndex = 21
+Instance.new("UICorner", keyBoxHolder).CornerRadius = UDim.new(0, 8)
+
+local keyBoxStrk = Instance.new("UIStroke", keyBoxHolder)
+keyBoxStrk.Thickness = 1.2
+table.insert(targetBoxStrokes, keyBoxStrk)
+
+local keyInput = Instance.new("TextBox", keyBoxHolder)
+keyInput.Size = UDim2.new(1, -16, 1, 0)
+keyInput.Position = UDim2.new(0, 8, 0, 0)
+keyInput.PlaceholderText = "Enter Key..."
+keyInput.PlaceholderColor3 = OffText
+keyInput.Text = ""
+keyInput.BackgroundTransparency = 1
+keyInput.TextColor3 = TextLight
+keyInput.Font = Enum.Font.Code
+keyInput.TextSize = 12
+keyInput.ClearTextOnFocus = false
+keyInput.ZIndex = 22
+
+local keyStatus = Instance.new("TextLabel", keyUI)
+keyStatus.Size = UDim2.new(1, -40, 0, 20)
+keyStatus.Position = UDim2.new(0, 20, 0, 130)
+keyStatus.Text = "Status: Waiting for key..."
+keyStatus.Font = Enum.Font.GothamBold
+keyStatus.TextColor3 = OffText
+keyStatus.TextSize = 10
+keyStatus.BackgroundTransparency = 1
+keyStatus.ZIndex = 21
+
+local submitKeyBtn = Instance.new("TextButton", keyUI)
+submitKeyBtn.Size = UDim2.new(1, -40, 0, 42)
+submitKeyBtn.Position = UDim2.new(0, 20, 0, 165)
+submitKeyBtn.Text = "VERIFY KEY"
+submitKeyBtn.BackgroundColor3 = DarkerBg
+submitKeyBtn.TextColor3 = TextLight
+submitKeyBtn.Font = Enum.Font.GothamBlack
+submitKeyBtn.TextSize = 11
+submitKeyBtn.ZIndex = 21
+Instance.new("UICorner", submitKeyBtn).CornerRadius = UDim.new(0, 8)
+table.insert(rgbButtons, submitKeyBtn)
+
+local verifyStrk = Instance.new("UIStroke", submitKeyBtn)
+verifyStrk.Thickness = 1.5
+applyRainbowGradient(verifyStrk)
+
+local footerNote = Instance.new("TextLabel", keyUI)
+footerNote.Size = UDim2.new(1, -30, 0, 16)
+footerNote.Position = UDim2.new(0, 15, 0, 218)
+footerNote.Text = "Akaza Protection • Brookhaven Edition"
+footerNote.Font = Enum.Font.Code
+footerNote.TextColor3 = OffText
+footerNote.TextSize = 9
+footerNote.BackgroundTransparency = 1
+footerNote.ZIndex = 21
+
+--==================================================
+-- WELCOME SCREEN MODULE (LOCKED UNTIL KEY VERIFIED)
+--==================================================
+local welcomeUI = Instance.new("Frame", gui)
+welcomeUI.Visible = false
+welcomeUI.Size = UDim2.new(0, 340, 0, 340)
+welcomeUI.Position = UDim2.new(0.5, -170, 0.5, -170)
+welcomeUI.BackgroundColor3 = DarkBg
+welcomeUI.BackgroundTransparency = 0.08
+Instance.new("UICorner", welcomeUI).CornerRadius = UDim.new(0, 18)
+
+local welcStrk = Instance.new("UIStroke", welcomeUI)
+welcStrk.Thickness = 2.5
+applyRainbowGradient(welcStrk)
+
+local avatarHolder = Instance.new("Frame", welcomeUI)
+avatarHolder.Size = UDim2.new(0, 58, 0, 58)
+avatarHolder.Position = UDim2.new(0, 25, 0, 25)
+avatarHolder.BackgroundTransparency = 1
+avatarHolder.ZIndex = 5
+
+local avatar = Instance.new("ImageLabel", avatarHolder)
+avatar.Size = UDim2.new(1, 0, 1, 0)
+avatar.BackgroundColor3 = DarkerBg
+avatar.BackgroundTransparency = 0.2
+avatar.BorderSizePixel = 0
+avatar.Image = getAkazaPfp(Enum.ThumbnailSize.Size150x150)
+avatar.ZIndex = 6
+Instance.new("UICorner", avatar).CornerRadius = UDim.new(0, 12)
+
+applyPfpEffects(avatarHolder, avatar, false)
+
+local greetName = Instance.new("TextLabel", welcomeUI)
+greetName.Size = UDim2.new(0, 220, 0, 56)
+greetName.Position = UDim2.new(0, 95, 0, 25)
+greetName.Text = "Welcome,\n" .. TARGET_DISPLAY
+greetName.Font = Enum.Font.GothamBold
+greetName.TextColor3 = TextLight
+greetName.TextSize = 16
+greetName.TextXAlignment = Enum.TextXAlignment.Left
+greetName.BackgroundTransparency = 1
+table.insert(rgbTextLabels, greetName)
+
+local desc1 = Instance.new("TextLabel", welcomeUI)
+desc1.Size = UDim2.new(1, -50, 0, 25)
+desc1.Position = UDim2.new(0, 25, 0, 110)
+desc1.Text = "fastest spammer with no tagz"
+desc1.Font = Enum.Font.GothamMedium
+desc1.TextColor3 = TextLight
+desc1.TextSize = 14
+desc1.TextXAlignment = Enum.TextXAlignment.Left
+desc1.BackgroundTransparency = 1
+table.insert(rgbTextLabels, desc1)
+
+local desc2 = Instance.new("TextLabel", welcomeUI)
+desc2.Size = UDim2.new(1, -50, 0, 20)
+desc2.Position = UDim2.new(0, 25, 0, 135)
+desc2.Text = "Made by SOHAM (@" .. TARGET_USERNAME .. ")"
+desc2.Font = Enum.Font.Code
+desc2.TextColor3 = OffText
+desc2.TextSize = 11
+desc2.TextXAlignment = Enum.TextXAlignment.Left
+desc2.BackgroundTransparency = 1
+
+local desc3 = Instance.new("TextLabel", welcomeUI)
+desc3.Size = UDim2.new(1, -50, 0, 20)
+desc3.Position = UDim2.new(0, 25, 0, 160)
+desc3.Text = "this @ pattern is good to use!"
+desc3.Font = Enum.Font.GothamBold
+desc3.TextColor3 = TextLight
+desc3.TextSize = 12
+desc3.TextXAlignment = Enum.TextXAlignment.Left
+desc3.BackgroundTransparency = 1
+table.insert(rgbTextLabels, desc3)
+
+local startEngineBtn = Instance.new("TextButton", welcomeUI)
+startEngineBtn.Size = UDim2.new(1, -50, 0, 50)
+startEngineBtn.Position = UDim2.new(0, 25, 0, 250)
+startEngineBtn.Text = "START ENGINE"
+startEngineBtn.BackgroundColor3 = DarkerBg
+startEngineBtn.TextColor3 = TextLight
+startEngineBtn.Font = Enum.Font.GothamBlack
+startEngineBtn.TextSize = 13
+Instance.new("UICorner", startEngineBtn).CornerRadius = UDim.new(0, 10)
+table.insert(rgbButtons, startEngineBtn)
+
+local btnStrk = Instance.new("UIStroke", startEngineBtn)
+btnStrk.Thickness = 2
+applyRainbowGradient(btnStrk)
+
+--==================================================
+-- DRAGGABLE PFP TOGGLE BUTTON (WITH EFFECTS)
+--==================================================
+local dragHolder = Instance.new("Frame", gui)
+dragHolder.Size = UDim2.new(0, 52, 0, 52)
+dragHolder.Position = UDim2.new(0.02, 0, 0.5, -26)
+dragHolder.BackgroundTransparency = 1
+dragHolder.ZIndex = 10
+dragHolder.Visible = false
+
+local dragButton = Instance.new("ImageButton", dragHolder)
+dragButton.Size = UDim2.new(1, 0, 1, 0)
+dragButton.BackgroundColor3 = DarkBg
+dragButton.Image = getAkazaPfp(Enum.ThumbnailSize.Size150x150)
+dragButton.BorderSizePixel = 0
+dragButton.ZIndex = 11
+Instance.new("UICorner", dragButton).CornerRadius = UDim.new(1, 0)
+
+applyPfpEffects(dragHolder, dragButton, true)
+
+local dragging = false
+local dragStartPos
+local buttonStartPos
+
+dragButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStartPos = input.Position
+		buttonStartPos = dragHolder.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
+		local delta = input.Position - dragStartPos
+		local newX = buttonStartPos.X.Scale + (delta.X / gui.AbsoluteSize.X)
+		local newY = buttonStartPos.Y.Scale + (delta.Y / gui.AbsoluteSize.Y)
+		dragHolder.Position = UDim2.new(newX, 0, newY, 0)
+	end
+end)
+
+--==================================================
+-- COMPACT MAIN DASHBOARD (FULL RGB)
+--==================================================
+local main = Instance.new("Frame", gui)
+main.Visible = false
+main.Size = UDim2.new(0, 280, 0, 200)
+main.Position = UDim2.new(0.5, -140, 0.5, -100)
+main.BackgroundColor3 = DarkBg
+main.BackgroundTransparency = 0.05
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local mainStrk = Instance.new("UIStroke", main)
+mainStrk.Thickness = 2
+applyRainbowGradient(mainStrk)
+
+local mainHeader = Instance.new("TextLabel", main)
+mainHeader.Size = UDim2.new(1, -20, 0, 30)
+mainHeader.Position = UDim2.new(0, 10, 0, 8)
+mainHeader.Text = "Aᴋᴀᴢᴀ Sᴘᴀᴍᴍᴇʀ"
+mainHeader.Font = Enum.Font.GothamBlack
+mainHeader.TextColor3 = TextLight
+mainHeader.TextSize = 14
+mainHeader.TextXAlignment = Enum.TextXAlignment.Left
+mainHeader.BackgroundTransparency = 1
+table.insert(rgbTextLabels, mainHeader)
+
+local targetsContainer = Instance.new("Frame", main)
+targetsContainer.Size = UDim2.new(1, -20, 0, 90)
+targetsContainer.Position = UDim2.new(0, 10, 0, 42)
+targetsContainer.BackgroundTransparency = 1
+
+local gridLayout = Instance.new("UIGridLayout", targetsContainer)
+gridLayout.CellSize = UDim2.new(0, 120, 0, 35)
+gridLayout.CellPadding = UDim2.new(0, 8, 0, 8)
+
+local names = {}
+for i = 1, 4 do
+	local containerFrame = Instance.new("Frame", targetsContainer)
+	containerFrame.BackgroundColor3 = DarkerBg
+	Instance.new("UICorner", containerFrame).CornerRadius = UDim.new(0, 6)
+
+	local cStrk = Instance.n
